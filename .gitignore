@@ -1,0 +1,13 @@
+target/
+.idea/
+*.iml
+.vscode/
+.env
+*.log
+
+# SECRETS FIREBASE : ne JAMAIS commiter
+firebase-service-account*.json
+*-adminsdk-*.json
+application-local.yml
+.firebase/
+firebase-debug.log

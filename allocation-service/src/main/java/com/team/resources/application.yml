@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: allocation-service   # CHANGER selon le service
+  config:
+    import: configserver:http://localhost:8888

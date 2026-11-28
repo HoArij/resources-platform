@@ -1,0 +1,30 @@
+server:
+  port: 9080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            # Cette route doit rester AVANT /api/resources/** (ordre important)
+            - id: allocation-workload
+              uri: lb://allocation-service
+              predicates:
+                - Path=/api/resources/*/workload
+            - id: resource-service
+              uri: lb://resource-service
+              predicates:
+                - Path=/api/resources/**,/api/equipments/**
+            - id: allocation-service
+              uri: lb://allocation-service
+              predicates:
+                - Path=/api/allocations/**,/api/overallocations/**
+            - id: reporting-service
+              uri: lb://reporting-service
+              predicates:
+                - Path=/api/reports/**
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/notifications/**
