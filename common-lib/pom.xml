@@ -9,7 +9,15 @@
         <artifactId>resources-platform</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
-
+    <dependencies>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+        <dependency><groupId>com.google.firebase</groupId><artifactId>firebase-admin</artifactId><version>9.4.3</version></dependency>
+        <dependency><groupId>io.github.openfeign</groupId><artifactId>feign-core</artifactId></dependency>
+        <dependency><groupId>io.github.openfeign</groupId><artifactId>feign-micrometer</artifactId></dependency>
+        <dependency><groupId>io.micrometer</groupId><artifactId>micrometer-tracing-bridge-brave</artifactId></dependency>
+        <dependency><groupId>io.zipkin.reporter2</groupId><artifactId>zipkin-reporter-brave</artifactId></dependency>
+        <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+    </dependencies>
     <artifactId>common-lib</artifactId>
     <packaging>jar</packaging>
 </project>

@@ -2,9 +2,12 @@ spring:
   application:
     name: resource-service
   config:
-    import: configserver:http://localhost:8888
+    import: optional:configserver:http://localhost:8888
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
 firebase:
   project-id: ${FIREBASE_PROJECT_ID:resources-platform-dev}
