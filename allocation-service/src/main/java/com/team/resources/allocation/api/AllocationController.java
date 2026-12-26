@@ -28,10 +28,21 @@ public class AllocationController {
         return service.create(req);
     }
 
+    @PutMapping("/allocations/{id}")
+    public Allocation update(@PathVariable String id, @Valid @RequestBody AllocationRequest req) {
+        return service.update(id, req);
+    }
+
     @DeleteMapping("/allocations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void release(@PathVariable String id) {
         service.release(id);
+    }
+
+    @GetMapping("/allocations/overallocations")
+    public List<Map<String, Object>> overallocations(@RequestParam LocalDate from,
+                                                     @RequestParam LocalDate to) {
+        return service.overallocations(from, to);
     }
 
     @GetMapping("/allocations/{id}/history")
@@ -44,7 +55,13 @@ public class AllocationController {
                                         @RequestParam LocalDate from, @RequestParam LocalDate to) {
         return Map.of("peakPercent", LoadCalculator.peak(service.byResource(id), from, to, 0));
     }
-
+    @GetMapping("/allocations/suggestions")
+    public List<Map<String, Object>> suggestions(@RequestParam LocalDate from,
+                                                 @RequestParam LocalDate to,
+                                                 @RequestParam double percentage,
+                                                 @RequestParam(required = false) List<String> skills) {
+        return service.suggestions(from, to, percentage, skills);
+    }
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> error(BusinessException e) {
         var status = switch (e.getCode()) {

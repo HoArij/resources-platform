@@ -10,7 +10,9 @@ import com.team.resources.common.exception.BusinessException;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class AllocationService {
@@ -27,31 +29,47 @@ public class AllocationService {
     }
 
     public Allocation create(AllocationRequest req) {
-        if (req.endDate().isBefore(req.startDate())) {                    // RG3
+        return apply(repository.newId(), req);
+    }
+
+    public Allocation update(String id, AllocationRequest req) {
+        var old = repository.get(id);
+        if (!old.status().equals("ACTIVE")) {
+            throw new BusinessException("NOT_ACTIVE", "Affectation déjà libérée");
+        }
+        var updated = apply(id, req);
+        if (!old.resourceId().equals(updated.resourceId())) {
+            sendReleased(old);
+        }
+        return updated;
+    }
+
+    private Allocation apply(String id, AllocationRequest req) {
+        if (req.endDate().isBefore(req.startDate())) {
             throw new BusinessException("INVALID_PERIOD", "Dates incohérentes");
         }
         var r = resources.get(req.resourceId());
         if (!r.type().equals("HUMAN") || !r.status().equals("ACTIVE")) {
             throw new BusinessException("NOT_ALLOCATABLE", "Ressource non affectable");
         }
-        if (req.requiredSkills() != null && !req.requiredSkills().stream()  // RG2
+        if (req.requiredSkills() != null && !req.requiredSkills().stream()
                 .allMatch(s -> r.skills().stream().anyMatch(o -> o.name().equalsIgnoreCase(s)))) {
             throw new BusinessException("MISSING_SKILL", "Compétence requise manquante");
         }
-        if (!resources.conflicts(r.id(), req.startDate(), req.endDate()).isEmpty()) { // RG4
+        if (!resources.conflicts(r.id(), req.startDate(), req.endDate()).isEmpty()) {
             throw new BusinessException("UNAVAILABLE", "Ressource indisponible");
         }
-        var a = new Allocation(repository.newId(), r.id(), req.taskId(), req.projectId(),
+        var a = new Allocation(id, r.id(), req.taskId(), req.projectId(),
                 req.startDate(), req.endDate(), req.percentage(), "ACTIVE", req.explicitValidation());
         double peak = repository.save(a);
-        if (peak > 100 && !req.explicitValidation()) {                    // RG1
+        if (peak > 100 && !req.explicitValidation()) {
             throw new BusinessException("OVERALLOCATION",
                     "Capacité dépassée : validez avec explicitValidation=true");
         }
         kafka.send(KafkaTopics.ALLOCATION_EVENTS, r.id(), new ResourceAllocated(
                 uuid(), Instant.now(), a.id(), r.id(), a.taskId(), a.projectId(),
                 a.startDate(), a.endDate(), a.percentage()));
-        if (peak > 100) {                                                 // UC4
+        if (peak > 100) {
             kafka.send(KafkaTopics.OVERALLOCATION, r.id(), new ResourceOverallocated(
                     uuid(), Instant.now(), r.id(), r.name(),
                     peak * r.capacityHoursPerDay() / 100, r.capacityHoursPerDay(),
@@ -64,10 +82,43 @@ public class AllocationService {
         var a = repository.get(id);
         if (!a.status().equals("ACTIVE")) return;
         repository.release(a);
-        kafka.send(KafkaTopics.ALLOCATION_EVENTS, a.resourceId(),
-                new AllocationReleased(uuid(), Instant.now(), id, a.resourceId(), a.taskId()));
+        sendReleased(a);
     }
 
+    private void sendReleased(Allocation a) {
+        kafka.send(KafkaTopics.ALLOCATION_EVENTS, a.resourceId(),
+                new AllocationReleased(uuid(), Instant.now(), a.id(), a.resourceId(), a.taskId()));
+    }
+
+    public List<Map<String, Object>> overallocations(LocalDate from, LocalDate to) {
+        return repository.active().stream()
+                .collect(Collectors.groupingBy(Allocation::resourceId))
+                .entrySet().stream()
+                .map(e -> Map.<String, Object>of("resourceId", e.getKey(),
+                        "peakPercent", LoadCalculator.peak(e.getValue(), from, to, 0)))
+                .filter(m -> (double) m.get("peakPercent") > 100)
+                .toList();
+    }
+    public List<Map<String, Object>> suggestions(LocalDate from, LocalDate to,
+                                                 double percentage, List<String> skills) {
+        if (to.isBefore(from)) {
+            throw new BusinessException("INVALID_PERIOD", "Dates incohérentes");
+        }
+        var active = repository.active();
+        var result = new ArrayList<Map<String, Object>>();
+        for (var r : resources.list("HUMAN")) {
+            if (!r.status().equals("ACTIVE")) continue;
+            if (skills != null && !skills.stream().allMatch(
+                    s -> r.skills().stream().anyMatch(o -> o.name().equalsIgnoreCase(s)))) continue;
+            var mine = active.stream().filter(a -> a.resourceId().equals(r.id())).toList();
+            double load = LoadCalculator.peak(mine, from, to, 0);
+            if (load + percentage > 100) continue;
+            if (!resources.conflicts(r.id(), from, to).isEmpty()) continue;
+            result.add(Map.of("resourceId", r.id(), "name", r.name(), "currentPeakPercent", load));
+        }
+        result.sort(Comparator.comparingDouble(m -> (double) m.get("currentPeakPercent")));
+        return result;
+    }
     public List<Map<String, Object>> history(String id) {
         return repository.history(id);
     }

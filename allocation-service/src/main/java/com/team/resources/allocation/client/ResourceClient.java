@@ -19,4 +19,6 @@ public interface ResourceClient {
     List<AvailabilityDto> conflicts(@PathVariable("id") String id,
                                     @RequestParam("from") String from,
                                     @RequestParam("to") String to);
+    @GetMapping("/api/resources")
+    List<ResourceDto> list(@RequestParam("type") String type);
 }

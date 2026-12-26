@@ -38,7 +38,15 @@ public class ResourceGateway {
                                                                  LocalDate to, Throwable t) {
         throw translate(t);
     }
+    @Retry(name = "resources", fallbackMethod = "listFailed")
+    @CircuitBreaker(name = "resources")
+    public List<ResourceClient.ResourceDto> list(String type) {
+        return client.list(type);
+    }
 
+    private List<ResourceClient.ResourceDto> listFailed(String type, Throwable t) {
+        throw translate(t);
+    }
     private BusinessException translate(Throwable t) {
         if (t instanceof FeignException.NotFound) return new NotFoundException("Ressource introuvable");
         return new BusinessException("RESOURCE_SERVICE_DOWN", "resource-service indisponible");
