@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: allocation-service
+  config:
+    import: optional:configserver:http://localhost:8888
+  mvc:
+    format:
+      date: iso
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+firebase:
+  project-id: ${FIREBASE_PROJECT_ID:resources-platform-dev}
+  credentials-path: ${FIREBASE_CREDENTIALS:}
+  emulator-host: ${FIRESTORE_EMULATOR_HOST:}
