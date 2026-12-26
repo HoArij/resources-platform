@@ -130,4 +130,7 @@ public class AllocationService {
     private static String uuid() {
         return UUID.randomUUID().toString();
     }
+    public List<Allocation> all() {
+        return repository.active();
+    }
 }

@@ -72,4 +72,8 @@ public class AllocationController {
         return ResponseEntity.status(status)
                 .body(new ErrorResponse(e.getCode(), e.getMessage(), Instant.now()));
     }
+    @GetMapping("/allocations")
+    public List<Allocation> all() {
+        return service.all();
+    }
 }
